@@ -3,8 +3,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha1
 
+from functools import lru_cache
+
 import networkx as nx
 from sqlalchemy.orm import Session
+from threading import Condition
+
+from cachetools import TTLCache, cached
+from app.core.config import get_settings
 
 from app.models.entities import ArtistTransition, TrackFeedback, User
 from app.services.auth import catalog_client_for_user
@@ -61,14 +67,30 @@ def _from_spotify_payload(track: dict, genres: list[str] | None = None) -> Resol
     )
 
 
+_settings = get_settings()
+_genres = TTLCache(maxsize=_settings.genre_cache_size, ttl=_settings.genre_cache_seconds)
+
+
+@cached(cache=_genres, key=lambda client, artist_id: (client.settings.spotify_api_base, artist_id),
+        condition=Condition())
+def _public_genres(client: SpotifyClient, artist_id: str) -> tuple[str, ...]:
+    # Only Get Artist genre tags are public and independent of listener taste.
+    artist = client.get_artist(artist_id)
+    genres = artist.get("genres")
+    if artist.get("id") != artist_id or not isinstance(genres, list) or not all(
+        isinstance(tag, str) for tag in genres
+    ):
+        raise SpotifyAPIError("Invalid artist metadata.")
+    return tuple(genres)
+
+
 def _hydrate_genres(client: SpotifyClient, artist_id: str | None) -> list[str]:
     if not artist_id:
         return []
     try:
-        artist = client.get_artist(artist_id)
+        return list(_public_genres(client, artist_id))
     except SpotifyAPIError:
         return []
-    return list(artist.get("genres") or [])
 
 
 def _taste(db: Session, user: User) -> tuple[set[str], set[str], set[str]]:
@@ -280,6 +302,7 @@ def similar_tracks(db: Session, user: User, value: str, limit: int = 8) -> dict:
     }
 
 
+@lru_cache(maxsize=1)
 def _genre_graph() -> nx.Graph:
     graph = nx.Graph()
     genres: dict[str, list[str]] = {}
@@ -297,7 +320,7 @@ def _genre_graph() -> nx.Graph:
             shared = set(genres[left]) & set(genres[right])
             if shared and not graph.has_edge(left, right):
                 graph.add_edge(left, right, weight=4)
-    return graph
+    return nx.freeze(graph)
 
 
 def _tracks_by_genre(client: SpotifyClient | None, genre: str, used: set[str]) -> list[ResolvedTrack]:
@@ -346,10 +369,6 @@ def _sample_along(items: list[str], count: int) -> list[str]:
 
 def _artist_bridge(start_artist: str, end_artist: str, needed: int) -> list[str]:
     graph = _genre_graph()
-    if not graph.has_node(start_artist):
-        graph.add_node(start_artist)
-    if not graph.has_node(end_artist):
-        graph.add_node(end_artist)
     try:
         path = nx.shortest_path(graph, start_artist, end_artist, weight="weight")
     except (nx.NetworkXNoPath, nx.NodeNotFound):

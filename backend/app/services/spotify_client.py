@@ -45,26 +45,31 @@ class SpotifyClient:
                     timeout=self.timeout,
                 )
             except httpx.HTTPError as exc:
-                raise SpotifyAPIError(f"Network error talking to Spotify: {exc}") from exc
+                raise SpotifyAPIError("Spotify request failed.") from exc
 
             if response.status_code == 429:
-                retry_after = int(response.headers.get("Retry-After", "1"))
+                raw = response.headers.get("Retry-After", "1").strip()
+                if not raw.isdecimal() or len(raw) > 9:
+                    raise SpotifyAPIError("Invalid retry interval.", 429)
+                retry_after = int(raw)
                 retries += 1
-                if retries > 3:
-                    raise SpotifyAPIError("Spotify rate limit persisted after retries.", 429, retry_after)
-                logger.warning("Spotify 429; sleeping %s seconds", retry_after)
-                time.sleep(min(retry_after, 1))
+                logger.warning("spotify_rate_limited", extra={"attempt": retries, "delay": retry_after})
+                if retries > 3 or retry_after > 2:
+                    raise SpotifyAPIError("Spotify rate limit reached.", 429, retry_after)
+                time.sleep(retry_after)
                 continue
 
-            if response.status_code >= 400:
-                detail = response.text[:400]
-                raise SpotifyAPIError(
-                    f"Spotify API error {response.status_code}: {detail}",
-                    status_code=response.status_code,
-                )
+            if not response.is_success:
+                raise SpotifyAPIError("Spotify request failed.", status_code=response.status_code)
             if not response.content:
                 return {}
-            return response.json()
+            try:
+                payload = response.json()
+            except ValueError as exc:
+                raise SpotifyAPIError("Invalid Spotify response.") from exc
+            if not isinstance(payload, dict):
+                raise SpotifyAPIError("Unexpected Spotify response.")
+            return payload
 
     def current_user(self) -> dict[str, Any]:
         return self._request("GET", "/me")

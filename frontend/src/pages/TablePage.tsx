@@ -205,7 +205,7 @@ export function TablePage() {
           ) : null}
         </div>
       </form>
-      {error ? <p className="relative z-10 mt-4 text-sm">{error}</p> : null}
+      {error ? <p role="alert" className="relative z-10 mt-4 text-sm">{error}</p> : null}
       {savedNote ? <p className="relative z-10 mt-2 text-sm">{savedNote}</p> : null}
 
       <div className="relative z-10 mt-12">
