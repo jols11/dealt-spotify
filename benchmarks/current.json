@@ -1,0 +1,37 @@
+{
+  "machine": "arm64",
+  "python": "3.12.3",
+  "networkx": "3.7",
+  "nodes": 30,
+  "edges": 98,
+  "components": 1,
+  "density": 0.22528735632183908,
+  "build": {
+    "n": 100,
+    "median_ms": 0.2322085,
+    "p95_ms": 0.389875,
+    "sha256": "00e1a3db55abb31990815672d44fd64546e4352e76127dcf5f0e354211bdeb0b"
+  },
+  "route": {
+    "n": 1000,
+    "median_ms": 0.0333955,
+    "p95_ms": 0.055917,
+    "sha256": "6dd9c865945702705665e57be82cd447882c2091c25df90140ffe5810c2f35e1"
+  },
+  "endpoint": {
+    "n": 100,
+    "median_ms": 4.585354499999999,
+    "p95_ms": 6.38625,
+    "sha256": "6aa23ce8bbde3225d5fa043020f663f1e559b34bd51bc8487086ef82e3b0ef30"
+  },
+  "mock": {
+    "n": 200,
+    "median_ms": 0.001375,
+    "p95_ms": 0.011375,
+    "sha256": "29e20ce0ea206e724ffca5b9c34c4ea7953b0b5eb9e3f87d6b82a1dfa823279c",
+    "fetches": 20,
+    "misses": 20,
+    "hits": 180,
+    "hit_rate": 0.9
+  }
+}

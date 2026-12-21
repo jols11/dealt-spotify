@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     public_base_url: str = ""
     session_secret: str = "dev-only-change-me"
     database_url: str = "sqlite:///./data/local/listening_graph.db"
+    genre_cache_size: int = Field(default=256, ge=0, le=2048)
+    genre_cache_seconds: int = Field(default=120, ge=0, le=600)
     session_gap_minutes: int = Field(default=30, ge=5, le=180)
     cors_origins: str = "http://127.0.0.1:4177,http://localhost:4177,http://127.0.0.1:8765,http://localhost:8765"
     spotify_auth_url: str = "https://accounts.spotify.com/authorize"

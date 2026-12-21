@@ -7,6 +7,8 @@ as soon as Search + Get Artist work.
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import networkx as nx
 
 # 0 quiet / slow-feeling tags → 1 high-energy tags. Not BPM from audio.
@@ -64,6 +66,7 @@ def pace_for_genres(genres: list[str]) -> float:
     return 0.5
 
 
+@lru_cache(maxsize=1)
 def _genre_graph() -> nx.Graph:
     graph = nx.Graph()
     for name, pace in GENRE_PACE.items():
@@ -114,7 +117,7 @@ def _genre_graph() -> nx.Graph:
         for right in names[i + 1 :]:
             if abs(GENRE_PACE[left] - GENRE_PACE[right]) <= 0.08 and not graph.has_edge(left, right):
                 graph.add_edge(left, right)
-    return graph
+    return nx.freeze(graph)
 
 
 def _best_tag(genres: list[str]) -> str | None:
